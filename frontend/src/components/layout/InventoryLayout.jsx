@@ -9,6 +9,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { supabase } from '../../lib/supabase'
 import toast from 'react-hot-toast'
+import RoleSwitcher from '../RoleSwitcher'
 
 const NAV = [
   { icon:LayoutDashboard, label:'Dashboard',   path:'/inventory/dashboard',   desc:'Overview' },
@@ -288,6 +289,8 @@ export default function InventoryLayout() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <RoleSwitcher />
+
             {/* Notification bell */}
             <div className="relative">
               <motion.button

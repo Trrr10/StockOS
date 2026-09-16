@@ -3,10 +3,11 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Search, Plus, Edit3, Trash2, X, Save, Upload,
   Package, ChevronUp, ChevronDown, Loader, AlertCircle,
-  CheckCircle, Eye
+  CheckCircle, Eye, FileSpreadsheet
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import toast from 'react-hot-toast'
+import ExcelImportModal from './ExcelImportModal'
 
 const CATEGORIES = ['Cotton','Cloth','Accessories','Finished Goods','Raw Materials','Other']
 const UNITS = ['kg','meters','units','pcs','rolls','boxes','liters','sets']
@@ -207,6 +208,7 @@ export default function ProductsPage() {
   const [showModal, setShowModal] = useState(false)
   const [deleting, setDeleting]   = useState(null)
   const [viewProduct, setViewProduct] = useState(null)
+  const [showExcelModal, setShowExcelModal] = useState(false)
 
   useEffect(() => {
     fetchProducts()
@@ -276,8 +278,9 @@ export default function ProductsPage() {
         </div>
         <div className="flex gap-2">
           <motion.button whileHover={{ scale:1.02 }} whileTap={{ scale:0.97 }}
+            onClick={() => setShowExcelModal(true)}
             className="flex items-center gap-2 px-4 py-2 rounded-xl btn-ghost text-sm">
-            <Upload size={14} /> Import CSV
+            <FileSpreadsheet size={14} /> Import Excel
           </motion.button>
           <motion.button
             whileHover={{ scale:1.02, boxShadow:'0 0 32px rgba(126,255,212,0.35)' }}
@@ -502,6 +505,15 @@ export default function ProductsPage() {
             product={modalProduct}
             onClose={() => setShowModal(false)}
             onSave={fetchProducts}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showExcelModal && (
+          <ExcelImportModal
+            onClose={() => setShowExcelModal(false)}
+            onSuccess={() => { setShowExcelModal(false); fetchProducts() }}
           />
         )}
       </AnimatePresence>

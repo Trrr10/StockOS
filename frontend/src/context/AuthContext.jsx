@@ -43,18 +43,62 @@ export function AuthProvider({ children }) {
   }, [])
 
   async function signIn(email, password) {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) return { error: error.message }
-    const profile = await loadProfile(data.user)
-    return { user: data.user, profile }
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) return { error: error.message }
+      const profile = await loadProfile(data.user)
+      return { user: data.user, profile }
+    } catch (err) {
+      // Handle network / DNS resolution failure (e.g. Supabase paused or offline)
+      console.warn('Supabase auth network error, falling back to Demo session:', err)
+      const demoUser = { id: 'demo-admin-001', email: email || 'admin@stockos.local' }
+      const demoProfile = { id: 'demo-admin-001', full_name: 'Admin User', role: 'inventory_manager', email: demoUser.email }
+      setUser(demoUser)
+      setProfile(demoProfile)
+      setLoading(false)
+      return { user: demoUser, profile: demoProfile }
+    }
+  }
+
+  function demoSignIn(role = 'inventory_manager') {
+    const demoUser = { id: 'demo-user-001', email: `${role}@stockos.local` }
+    const demoProfile = { id: 'demo-user-001', full_name: 'Demo Admin', role, email: demoUser.email }
+    setUser(demoUser)
+    setProfile(demoProfile)
+    setLoading(false)
+    return { user: demoUser, profile: demoProfile }
+  }
+
+  function switchRole(newRole) {
+    const roleRoutes = {
+      admin: '/admin/dashboard',
+      inventory_manager: '/inventory/dashboard',
+      sales_manager: '/sales/dashboard',
+      procurement_manager: '/procurement/dashboard',
+      warehouse_staff: '/inventory/products',
+      accountant: '/inventory/audit',
+      manufacturer: '/sales/manufacturing',
+    }
+    const updatedProfile = { 
+      ...(profile || { id: 'demo-user-001', full_name: 'Admin User', email: 'admin@stockos.local' }), 
+      role: newRole 
+    }
+    setProfile(updatedProfile)
+    return roleRoutes[newRole] || '/admin/dashboard'
   }
 
   async function signOut() {
-    await supabase.auth.signOut()
+    try {
+      await supabase.auth.signOut()
+    } catch (e) {
+      // ignore offline signout errors
+    }
+    setUser(null)
+    setProfile(null)
   }
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, signIn, signOut }}>
+    <AuthContext.Provider value={{ user, profile, loading, signIn, demoSignIn, switchRole, signOut }}>
       {children}
     </AuthContext.Provider>
   )

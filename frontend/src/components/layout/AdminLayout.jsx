@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import toast from 'react-hot-toast'
+import RoleSwitcher from '../RoleSwitcher'
 
 // ─── Navigation config ────────────────────────────────────────────────────────
 // Roles helper — add any new roles here once, rather than editing every nav item
@@ -419,6 +420,8 @@ export default function AdminLayout({ session, profile, onLogout }) {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <RoleSwitcher />
+
             {/* Notification bell */}
             <div className="relative">
               <motion.button

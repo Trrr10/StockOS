@@ -7,7 +7,8 @@ from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File, F
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional, List, Any
-import os, json, re, httpx, base64
+import os, json, re, httpx, base64, io
+import openpyxl
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from supabase import create_client, Client
@@ -904,6 +905,140 @@ async def get_announcements(user=Depends(get_current_user)):
     return supabase.table("announcements").select("*").order(
         "created_at", desc=True
     ).execute().data or []
+
+
+# ─── Excel Import ───────────────────────────────────────────────────────────
+
+EXCEL_COLUMNS = {
+    "product_code":      str,
+    "name":              str,
+    "category":          str,
+    "unit":              str,
+    "quantity":          int,
+    "unit_price":        float,
+    "reorder_threshold": int,
+    "preferred_supplier":str,
+    "description":       str,
+}
+
+REQUIRED_COLS = {"product_code", "name", "category"}
+
+
+@app.post("/api/inventory/import-excel")
+async def import_excel(
+    file: UploadFile = File(...),
+    user=Depends(get_current_user),
+):
+    # ── Validate file type ──────────────────────────────────────────────────
+    filename = (file.filename or "").lower()
+    if not (filename.endswith(".xlsx") or filename.endswith(".xls")):
+        raise HTTPException(
+            status_code=400,
+            detail="Only .xlsx or .xls files are accepted"
+        )
+
+    raw = await file.read()
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Cannot read Excel file. Please use a valid .xlsx file.")
+
+    ws = wb.active
+    rows_iter = ws.iter_rows(values_only=True)
+
+    # ── Read header row ─────────────────────────────────────────────────────
+    try:
+        header_row = next(rows_iter)
+    except StopIteration:
+        raise HTTPException(status_code=400, detail="Excel file is empty.")
+
+    # Normalise header names (lowercase, strip spaces)
+    headers = [str(h).strip().lower().replace(" ", "_") if h else "" for h in header_row]
+
+    missing = REQUIRED_COLS - set(headers)
+    if missing:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Missing required columns: {', '.join(sorted(missing))}. "
+                   f"Required: product_code, name, category."
+        )
+
+    # ── Fetch existing product_codes for upsert logic ────────────────────
+    existing_res  = supabase.table("products").select("id, product_code").execute()
+    existing_map  = {r["product_code"]: r["id"] for r in (existing_res.data or [])}
+
+    inserted = 0
+    updated  = 0
+    skipped  = 0
+    errors   = []
+
+    for row_num, row in enumerate(rows_iter, start=2):
+        # Build dict from header names
+        row_data = {}
+        for idx, col in enumerate(headers):
+            if col and col in EXCEL_COLUMNS:
+                row_data[col] = row[idx] if idx < len(row) else None
+
+        # Skip completely empty rows
+        if not any(v not in (None, "") for v in row_data.values()):
+            skipped += 1
+            continue
+
+        product_code = str(row_data.get("product_code") or "").strip()
+        if not product_code:
+            errors.append({"row": row_num, "reason": "product_code is empty"})
+            continue
+
+        name = str(row_data.get("name") or "").strip()
+        if not name:
+            errors.append({"row": row_num, "reason": f"Row {row_num}: name is required"})
+            continue
+
+        # Build payload with type coercion
+        try:
+            payload = {
+                "product_code":      product_code,
+                "name":              name,
+                "category":          str(row_data.get("category") or "Other").strip(),
+                "unit":              str(row_data.get("unit") or "units").strip(),
+                "quantity":          int(row_data["quantity"])   if row_data.get("quantity") not in (None, "") else 0,
+                "unit_price":        float(row_data["unit_price"]) if row_data.get("unit_price") not in (None, "") else 0.0,
+                "reorder_threshold": int(row_data["reorder_threshold"]) if row_data.get("reorder_threshold") not in (None, "") else 10,
+                "preferred_supplier":str(row_data.get("preferred_supplier") or "").strip() or None,
+                "description":       str(row_data.get("description") or "").strip(),
+            }
+        except (ValueError, TypeError) as e:
+            errors.append({"row": row_num, "reason": f"Type error: {str(e)}"})
+            continue
+
+        try:
+            if product_code in existing_map:
+                # Update existing
+                product_id = existing_map[product_code]
+                supabase.table("products").update(payload).eq("id", product_id).execute()
+                _log_audit(supabase, "excel_import_update", "product", product_id,
+                           str(user.id), {"product_code": product_code, "row": row_num})
+                updated += 1
+            else:
+                # Insert new
+                res = supabase.table("products").insert(payload).execute()
+                if res.data:
+                    new_id = res.data[0]["id"]
+                    existing_map[product_code] = new_id
+                    _log_audit(supabase, "excel_import_insert", "product", new_id,
+                               str(user.id), {"product_code": product_code, "row": row_num})
+                inserted += 1
+        except Exception as e:
+            errors.append({"row": row_num, "reason": str(e)})
+
+    return {
+        "success": True,
+        "inserted": inserted,
+        "updated":  updated,
+        "skipped":  skipped,
+        "errors":   errors,
+        "total_processed": inserted + updated + len(errors),
+    }
 
 
 # ─── Helper ───────────────────────────────────────────────────────────────────
