@@ -10,7 +10,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [showPass, setShowPass] = useState(false)
   const [loading, setLoading]   = useState(false)
-  const { signIn, demoSignIn } = useAuth()
+  const { signIn } = useAuth()
   const navigate = useNavigate()
 
   async function handleLogin(e) {
@@ -35,12 +35,6 @@ export default function LoginPage() {
     setLoading(false)
     toast.success('Signed in successfully!')
     navigate(roleRoutes[profile?.role] || '/inventory/dashboard')
-  }
-
-  function handleDemoLogin() {
-    demoSignIn('inventory_manager')
-    toast.success('Signed in as Demo Inventory Manager')
-    navigate('/inventory/dashboard')
   }
 
   return (
@@ -126,19 +120,6 @@ export default function LoginPage() {
               )}
             </button>
 
-            <div className="relative flex py-2 items-center">
-              <div className="flex-grow border-t border-white/10"></div>
-              <span className="flex-shrink mx-4 text-xs text-muted">or</span>
-              <div className="flex-grow border-t border-white/10"></div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleDemoLogin}
-              className="w-full py-3 rounded-xl flex items-center justify-center gap-2 text-sm btn-ghost border border-white/10 text-slate-300 hover:text-white"
-            >
-              🚀 Quick Demo / Offline Login
-            </button>
           </form>
         </div>
 

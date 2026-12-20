@@ -15,7 +15,6 @@ import {
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import toast from 'react-hot-toast'
-import RoleSwitcher from '../RoleSwitcher'
 
 // ─── Navigation config ────────────────────────────────────────────────────────
 // Roles helper — add any new roles here once, rather than editing every nav item
@@ -27,38 +26,38 @@ export const NAV_SECTIONS = [
     items: [
       { to: '/admin/dashboard',        icon: LayoutDashboard, label: 'Dashboard',         desc: 'Home',       roles: ['admin'] },
       { to: '/sales/dashboard',        icon: TrendingUp,      label: 'Sales Dashboard',   desc: 'Revenue',    roles: ['sales_manager', 'admin', IM] },
-      { to: '/procurement/dashboard',  icon: Gauge,           label: 'Procurement',       desc: 'Buying',     roles: ['admin', 'sales_manager', IM] },
-      { to: '/inventory/dashboard',    icon: Warehouse,       label: 'Inventory',         desc: 'Stock',      roles: ['warehouse_staff', 'admin', 'sales_manager', IM] },
+      { to: '/procurement/dashboard',  icon: Gauge,           label: 'Procurement',       desc: 'Buying',     roles: ['admin', 'procurement_manager', 'sales_manager', IM] },
+      { to: '/inventory/dashboard',    icon: Warehouse,       label: 'Inventory',         desc: 'Stock',      roles: ['admin', 'sales_manager', IM] },
     ],
   },
   {
     section: 'Operations',
     items: [
       { to: '/sales/orders',                icon: ShoppingCart,  label: 'Orders',           desc: 'All orders', roles: ['sales_manager', 'admin', IM] },
-      { to: '/sales/manufacturing',         icon: Factory,       label: 'Manufacturing',    desc: 'Production', roles: ['manufacturer', 'admin', IM] },
+      { to: '/sales/manufacturing',         icon: Factory,       label: 'Manufacturing',    desc: 'Production', roles: ['admin', IM] },
       { to: '/sales/tracking',              icon: Truck,         label: 'Tracking Map',     desc: 'Live map',   roles: ['sales_manager', 'admin', IM] },
-      { to: '/procurement/purchase-orders', icon: ClipboardList, label: 'Purchase Orders',  desc: 'PO list',    roles: ['admin', 'sales_manager', IM] },
-      { to: '/procurement/suppliers',       icon: Users,         label: 'Suppliers',        desc: 'Vendors',    roles: ['admin', 'sales_manager', IM] },
-      { to: '/procurement/auto-generate',   icon: Zap,           label: 'Auto Generate PO', desc: 'Smart PO',   roles: ['admin', IM] },
+      { to: '/procurement/purchase-orders', icon: ClipboardList, label: 'Purchase Orders',  desc: 'PO list',    roles: ['admin', 'procurement_manager', 'sales_manager', IM] },
+      { to: '/procurement/suppliers',       icon: Users,         label: 'Suppliers',        desc: 'Vendors',    roles: ['admin', 'procurement_manager', 'sales_manager', IM] },
+      { to: '/procurement/auto-generate',   icon: Zap,           label: 'Auto Generate PO', desc: 'Smart PO',   roles: ['admin', 'procurement_manager', IM] },
     ],
   },
   {
     section: 'Inventory Tools',
     items: [
-      { to: '/inventory/products',        icon: Package,   label: 'Products',          desc: 'Catalog',    roles: ['warehouse_staff', 'admin', 'sales_manager', IM] },
-      { to: '/inventory/adjustments',     icon: RefreshCw, label: 'Stock Adjustments', desc: 'In/out',     roles: ['warehouse_staff', 'admin', IM] },
-      { to: '/inventory/traffic-lights',  icon: Gauge,     label: 'Traffic Lights',    desc: 'Status',     roles: ['admin', 'sales_manager', 'warehouse_staff', IM] },
+      { to: '/inventory/products',        icon: Package,   label: 'Products',          desc: 'Catalog',    roles: ['admin', 'sales_manager', IM] },
+      { to: '/inventory/adjustments',     icon: RefreshCw, label: 'Stock Adjustments', desc: 'In/out',     roles: ['admin', IM] },
+      { to: '/inventory/traffic-lights',  icon: Gauge,     label: 'Traffic Lights',    desc: 'Status',     roles: ['admin', 'sales_manager', IM] },
       { to: '/inventory/demand-forecast', icon: BarChart3, label: 'Demand Forecast',   desc: 'AI-powered', roles: ['admin', 'sales_manager', IM] },
-      { to: '/inventory/barcode',         icon: Scan,      label: 'Barcode Scanner',   desc: 'Scan items', roles: ['warehouse_staff', 'admin', IM] },
-      { to: '/inventory/audit',           icon: FileText,  label: 'Audit Trail',       desc: 'History',    roles: ['admin', 'accountant', IM] },
+      { to: '/inventory/barcode',         icon: Scan,      label: 'Barcode Scanner',   desc: 'Scan items', roles: ['admin', IM] },
+      { to: '/inventory/audit',           icon: FileText,  label: 'Audit Trail',       desc: 'History',    roles: ['admin', IM] },
     ],
   },
   {
     section: 'Collaboration',
     items: [
-      { to: '/inventory/chat',   icon: MessageSquare, label: 'Group Chat',    desc: 'Team',    roles: ['admin', 'sales_manager', 'warehouse_staff', 'manufacturer', 'accountant', IM] },
+      { to: '/inventory/chat',   icon: MessageSquare, label: 'Group Chat',    desc: 'Team',    roles: ['admin', 'sales_manager', 'procurement_manager', IM] },
       { to: '/inventory/ai',     icon: Bot,           label: 'AI Assistant',  desc: 'Groq AI', roles: ['admin', 'sales_manager', IM] },
-      { to: '/inventory/report', icon: Flag,          label: 'Submit Report', desc: 'Anon',    roles: ['admin', 'sales_manager', 'warehouse_staff', 'manufacturer', 'accountant', IM] },
+      { to: '/inventory/report', icon: Flag,          label: 'Submit Report', desc: 'Anon',    roles: ['admin', 'sales_manager', 'procurement_manager', IM] },
     ],
   },
   {
@@ -420,8 +419,6 @@ export default function AdminLayout({ session, profile, onLogout }) {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <RoleSwitcher />
-
             {/* Notification bell */}
             <div className="relative">
               <motion.button

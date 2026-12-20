@@ -38,10 +38,9 @@ const T = {
 const ROLE_OPTIONS = [
   { value: 'all',             label: 'All Users',       color: T.violet, bg: T.violetDim, border: T.violetBorder },
   { value: 'admin',           label: 'Admins',          color: T.rose,   bg: T.roseDim,   border: T.roseBorder   },
-  { value: 'sales_manager',   label: 'Sales Managers',  color: T.blue,   bg: T.blueDim,   border: T.blueBorder   },
-  { value: 'warehouse_staff', label: 'Warehouse Staff', color: T.amber,  bg: T.amberDim,  border: T.amberBorder  },
-  { value: 'manufacturer',    label: 'Manufacturers',   color: T.teal,   bg: T.tealDim,   border: T.tealBorder   },
-  { value: 'accountant',      label: 'Accountants',     color: T.emerald,bg: T.emeraldDim,border: T.emeraldBorder},
+  { value: 'inventory_manager',   label: 'Inventory Managers',   color: T.teal,   bg: T.tealDim,   border: T.tealBorder   },
+  { value: 'procurement_manager', label: 'Procurement Managers', color: T.amber,  bg: T.amberDim,  border: T.amberBorder  },
+  { value: 'sales_manager',       label: 'Order Managers',       color: T.blue,   bg: T.blueDim,   border: T.blueBorder   },
 ]
 
 const PRIORITY_OPTIONS = [

@@ -21,7 +21,14 @@ export default function ReorderAlerts() {
     if (data) {
       const enriched = data.map(p => {
         const available = (p.quantity || 0) - (p.quantity_reserved || 0)
-        const ratio     = p.reorder_threshold > 0 ? available / p.reorder_threshold : 2
+        const threshold = Number(p.reorder_threshold)
+
+        // Missing / zero / negative threshold: we can't judge stock health, so don't pretend it's green
+        if (!Number.isFinite(threshold) || threshold <= 0) {
+          return { ...p, available, ratio: null, status: 'unconfigured' }
+        }
+
+        const ratio = available / threshold
         return { ...p, available, ratio: +ratio.toFixed(2), status: ratio <= 1 ? 'red' : ratio <= 1.5 ? 'amber' : 'green' }
       }).filter(p => p.status !== 'green')
       setAlerts(enriched)
@@ -44,6 +51,7 @@ export default function ReorderAlerts() {
 
   const criticalCount = alerts.filter(a => a.status === 'red').length
   const lowCount      = alerts.filter(a => a.status === 'amber').length
+  const unconfiguredCount = alerts.filter(a => a.status === 'unconfigured').length
 
   return (
     <div className="glass-card rounded-2xl p-5 space-y-4">
@@ -55,7 +63,10 @@ export default function ReorderAlerts() {
           </div>
           <div>
             <h3 className="font-display font-semibold text-white text-sm">Reorder Alerts</h3>
-            <p className="text-xs text-muted">{criticalCount} critical · {lowCount} approaching</p>
+            <p className="text-xs text-muted">
+              {criticalCount} critical · {lowCount} approaching
+              {unconfiguredCount > 0 && ` · ${unconfiguredCount} unconfigured`}
+            </p>
           </div>
         </div>
         <motion.button whileTap={{ scale: 0.95 }}
@@ -82,31 +93,38 @@ export default function ReorderAlerts() {
       ) : (
         <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
           {alerts.map((p, i) => {
-            const isRed = p.status === 'red'
+            const isRed          = p.status === 'red'
+            const isUnconfigured = p.status === 'unconfigured'
+            const accent = isUnconfigured ? '#94a3b8' : isRed ? '#f87171' : '#fbbf24'
+            const rowBg  = isUnconfigured ? 'rgba(148,163,184,0.06)' : isRed ? 'rgba(248,113,113,0.06)' : 'rgba(251,191,36,0.06)'
+            const rowBd  = isUnconfigured ? 'rgba(148,163,184,0.2)'  : isRed ? 'rgba(248,113,113,0.2)'  : 'rgba(251,191,36,0.2)'
             return (
               <motion.div key={p.id}
                 initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: i * 0.04 }}
                 className="flex items-center gap-3 p-3 rounded-xl"
-                style={{
-                  background: isRed ? 'rgba(248,113,113,0.06)' : 'rgba(251,191,36,0.06)',
-                  border: `1px solid ${isRed ? 'rgba(248,113,113,0.2)' : 'rgba(251,191,36,0.2)'}`,
-                }}
+                style={{ background: rowBg, border: `1px solid ${rowBd}` }}
               >
                 <div className="w-2 h-2 rounded-full flex-shrink-0"
-                  style={{ background: isRed ? '#f87171' : '#fbbf24' }} />
+                  style={{ background: accent }} />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-white truncate">{p.name}</p>
                   <p className="text-xs text-muted">
-                    {p.available} {p.unit} available · threshold {p.reorder_threshold}
+                    {p.available} {p.unit} available · {isUnconfigured ? 'no valid threshold set' : `threshold ${p.reorder_threshold}`}
                     {p.preferred_supplier ? ` · ${p.preferred_supplier}` : ''}
                   </p>
                 </div>
                 <div className="text-right flex-shrink-0">
-                  <p className="text-xs font-mono font-bold" style={{ color: isRed ? '#f87171' : '#fbbf24' }}>
-                    {p.ratio}x
-                  </p>
-                  <p className="text-xs text-muted">{isRed ? 'critical' : 'low'}</p>
+                  {isUnconfigured ? (
+                    <p className="text-xs font-medium" style={{ color: accent }}>Threshold Not Configured</p>
+                  ) : (
+                    <>
+                      <p className="text-xs font-mono font-bold" style={{ color: accent }}>
+                        {p.ratio}x
+                      </p>
+                      <p className="text-xs text-muted">{isRed ? 'critical' : 'low'}</p>
+                    </>
+                  )}
                 </div>
               </motion.div>
             )
