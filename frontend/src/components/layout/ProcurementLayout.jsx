@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext'
 
 const NAV = [
   { path: '/procurement/dashboard',       label: 'Dashboard',       icon: '📊' },
+  { path: '/sales/dashboard',             label: 'Sales Dashboard', icon: '📈' },
   { path: '/procurement/purchase-orders', label: 'Purchase Orders', icon: '📋' },
   { path: '/procurement/suppliers',       label: 'Suppliers',       icon: '🏭' },
   { path: '/procurement/auto-generate',   label: 'Auto-Generate',   icon: '⚡' },
@@ -26,7 +27,7 @@ export default function ProcurementLayout() {
 
   const currentLabel = NAV.find(n => location.pathname === n.path)?.label
     || NAV.find(n => location.pathname.startsWith(n.path))?.label
-    || 'Procurement'
+    || 'Sales & Procurement'
 
   const Sidebar = () => (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -37,7 +38,7 @@ export default function ProcurementLayout() {
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 700, color: '#e6edf3', fontSize: 14 }}>StockOS</div>
-          <div style={{ fontSize: 11, color: 'rgba(0,200,150,0.6)', fontFamily: 'monospace', marginTop: 1 }}>procurement</div>
+          <div style={{ fontSize: 11, color: 'rgba(0,200,150,0.6)', fontFamily: 'monospace', marginTop: 1 }}>sales & procurement</div>
         </div>
         <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#00c896', boxShadow: '0 0 6px #00c896' }} />
       </div>
@@ -133,7 +134,7 @@ export default function ProcurementLayout() {
         }}>
           <div>
             <h1 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: '#e6edf3', fontFamily: "'DM Sans', sans-serif" }}>{currentLabel}</h1>
-            <p style={{ fontSize: 11, color: '#8b949e', margin: 0 }}>Procurement · {profile?.full_name}</p>
+            <p style={{ fontSize: 11, color: '#8b949e', margin: 0 }}>Sales & Procurement · {profile?.full_name}</p>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>

@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { Eye, EyeOff, Layers, ArrowRight, Loader } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
+import { getRoleHomeRoute } from '../lib/roles'
 
 export default function LoginPage() {
   const [email, setEmail]       = useState('')
@@ -25,16 +26,9 @@ export default function LoginPage() {
       return
     }
 
-    const roleRoutes = {
-      admin: '/admin/dashboard',
-      inventory_manager: '/inventory/dashboard',
-      sales_manager: '/sales/dashboard',
-      procurement_manager: '/procurement/dashboard',
-    }
-
     setLoading(false)
     toast.success('Signed in successfully!')
-    navigate(roleRoutes[profile?.role] || '/inventory/dashboard')
+    navigate(getRoleHomeRoute(profile?.role))
   }
 
   return (

@@ -33,7 +33,7 @@ async function checkSalesManagerRole() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return false
   const { data } = await supabase.from('profiles').select('role').eq('id', user.id).single()
-  return data?.role === 'sales_manager' || data?.role === 'admin'
+  return data?.role === 'sales_manager'
 }
 
 async function fetchOrders() {
@@ -407,7 +407,7 @@ function Unauthorised() {
       </div>
       <div>
         <p style={{ fontWeight:600, color:'#e2e3ed', fontSize:18, margin:0 }}>Access Restricted</p>
-        <p style={{ fontSize:13, color:'#6b6e89', marginTop:4 }}>This page requires a <span style={{ color:'#a78bfa', fontFamily:'monospace' }}>sales_manager</span> account.</p>
+        <p style={{ fontSize:13, color:'#6b6e89', marginTop:4 }}>This page requires an <span style={{ color:'#a78bfa', fontFamily:'monospace' }}>Order</span> account.</p>
       </div>
     </div>
   )
@@ -703,22 +703,6 @@ export default function Orders({ language = 'en-IN' }) {
                     </td>
                   </motion.tr>
 
-                  <AnimatePresence>
-                    {expandedTracker === order.id && (
-                      <motion.tr initial={{ opacity:0 }} animate={{ opacity:1 }} exit={{ opacity:0 }}>
-                        <td colSpan={9} style={{ padding:'0 16px 16px' }}>
-                          <TrackingMap
-                            entityId={order.order_number || order.id}
-                            entityType="order"
-                            entityLabel={`${order.product} → ${order.customer}`}
-                            initialLogs={order.tracking_logs || []}
-                            language={language}
-                            onLogsChange={logs => handleLogsChange(order.id, logs)}
-                          />
-                        </td>
-                      </motion.tr>
-                    )}
-                  </AnimatePresence>
                 </React.Fragment>
               ))}
             </tbody>
@@ -801,6 +785,40 @@ export default function Orders({ language = 'en-IN' }) {
             </motion.div>
           </div>
         )}
+      </AnimatePresence>
+
+      {/* Centered Tracking Map Modal */}
+      <AnimatePresence>
+        {(() => {
+          const trackedOrder = orders.find(o => o.id === expandedTracker)
+          if (!trackedOrder) return null
+          return (
+            <div style={{ position:'fixed', inset:0, zIndex:60, display:'flex', alignItems:'center', justifyContent:'center', padding:20 }}>
+              <motion.div
+                initial={{ opacity:0 }} animate={{ opacity:1 }} exit={{ opacity:0 }}
+                style={{ position:'absolute', inset:0, background:'rgba(10,11,20,0.82)', backdropFilter:'blur(6px)' }}
+                onClick={() => setExpandedTracker(null)}
+              />
+              <motion.div
+                initial={{ opacity:0, scale:0.95, y:16 }}
+                animate={{ opacity:1, scale:1, y:0 }}
+                exit={{ opacity:0, scale:0.95, y:10 }}
+                transition={{ duration:0.2 }}
+                style={{ position:'relative', zIndex:10, width:'100%', maxWidth:960 }}
+              >
+                <TrackingMap
+                  entityId={trackedOrder.order_number || trackedOrder.id}
+                  entityType="order"
+                  entityLabel={`${trackedOrder.product} → ${trackedOrder.customer}`}
+                  initialLogs={trackedOrder.tracking_logs || []}
+                  language={language}
+                  onLogsChange={logs => handleLogsChange(trackedOrder.id, logs)}
+                  onClose={() => setExpandedTracker(null)}
+                />
+              </motion.div>
+            </div>
+          )
+        })()}
       </AnimatePresence>
 
       <AnimatePresence>

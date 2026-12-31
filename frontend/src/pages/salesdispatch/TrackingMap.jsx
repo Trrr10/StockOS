@@ -7,6 +7,8 @@ import {
   Mic, MicOff, Loader2, CheckCircle2, AlertCircle, Wand2,
   Package, Truck, Factory
 } from 'lucide-react'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { supabase } from '../../lib/supabase'
 
 const LOCATION_PRESETS = [
@@ -131,48 +133,58 @@ async function geocodeLocation(name) {
   return null
 }
 
-// ─── Leaflet ──────────────────────────────────────────────────────────────────
-function useLeaflet(onReady) {
-  useEffect(() => {
-    if (window.L) { onReady(window.L); return }
-    const css = document.createElement('link')
-    css.rel = 'stylesheet'
-    css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'
-    document.head.appendChild(css)
-    const script = document.createElement('script')
-    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'
-    script.onload = () => onReady(window.L)
-    document.head.appendChild(script)
-  }, [])
-}
-
+// ─── Leaflet (bundled via npm) ────────────────────────────────────────────────
 function LeafletMap({ logs, onMapClick }) {
   const mapRef = useRef(null)
   const instance = useRef(null)
   const markersRef = useRef([])
   const polylineRef = useRef(null)
-  const [ready, setReady] = useState(false)
+  const onClickRef = useRef(onMapClick)
 
-  useLeaflet(L => {
-    setReady(true)
-    if (!mapRef.current || instance.current) return
-    const map = L.map(mapRef.current, { zoomControl: true, attributionControl: false })
-      .setView([20.5937, 78.9629], 5)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 18 })
-      .addTo(map)
-    instance.current = map
-    map.on('click', e => onMapClick?.(e.latlng.lat, e.latlng.lng))
-  })
+  useEffect(() => { onClickRef.current = onMapClick }, [onMapClick])
 
   useEffect(() => {
-    const L = window.L; const map = instance.current
-    if (!L || !map || !ready) return
+    const el = mapRef.current
+    if (!el || instance.current) return
+
+    const map = L.map(el, { zoomControl: true, attributionControl: false })
+      .setView([20.5937, 78.9629], 5)
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+    }).addTo(map)
+
+    map.on('click', e => onClickRef.current?.(e.latlng.lat, e.latlng.lng))
+    instance.current = map
+
+    // Ensure tiles render cleanly after modal/panel layout settles
+    const timers = [50, 200, 450].map(ms => setTimeout(() => map.invalidateSize(), ms))
+    const ro = new ResizeObserver(() => map.invalidateSize())
+    ro.observe(el)
+
+    return () => {
+      timers.forEach(clearTimeout)
+      ro.disconnect()
+      map.remove()
+      instance.current = null
+      markersRef.current = []
+      polylineRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    const map = instance.current
+    if (!map) return
     markersRef.current.forEach(m => map.removeLayer(m))
     markersRef.current = []
-    if (polylineRef.current) map.removeLayer(polylineRef.current)
+    if (polylineRef.current) {
+      map.removeLayer(polylineRef.current)
+      polylineRef.current = null
+    }
     if (!logs.length) return
     const pts = []
     logs.forEach((log, i) => {
+      if (typeof log.lat !== 'number' || typeof log.lng !== 'number') return
       const isLatest = i === logs.length - 1
       const color = STATUS_COLORS[log.status] || '#e879f9'
       const icon = L.divIcon({
@@ -189,12 +201,30 @@ function LeafletMap({ logs, onMapClick }) {
     if (pts.length > 1) {
       polylineRef.current = L.polyline(pts, { color: '#a78bfa', weight: 2, opacity: 0.6, dashArray: '6 4' }).addTo(map)
       map.fitBounds(pts, { padding: [30, 30] })
-    } else {
+    } else if (pts.length === 1) {
       map.setView(pts[0], 8)
     }
-  }, [logs, ready])
+  }, [logs])
 
-  return <div ref={mapRef} style={{ width: '100%', height: '100%', borderRadius: 12 }} />
+  return (
+    <>
+      <style>{`
+        .stockos-map .leaflet-tile-pane {
+          filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%);
+        }
+        .stockos-map .leaflet-control-zoom a {
+          background: rgba(18,19,31,0.92);
+          color: #e2e3ed;
+          border-color: rgba(255,255,255,0.12);
+        }
+        .stockos-map .leaflet-control-zoom a:hover {
+          background: rgba(30,32,52,0.98);
+          color: #fff;
+        }
+      `}</style>
+      <div ref={mapRef} className="stockos-map" style={{ width: '100%', height: '100%', minHeight: 380, background: '#0e101d', zIndex: 0 }} />
+    </>
+  )
 }
 
 // ─── Voice Movement Input ─────────────────────────────────────────────────────
@@ -470,12 +500,14 @@ function AddMovementModal({ onClose, onAdd, clickedCoords, language }) {
 // ─── Main TrackingMap ─────────────────────────────────────────────────────────
 export default function TrackingMap({
   entityId, entityType = 'order', entityLabel = '',
-  initialLogs = [], language = 'en-IN', onLogsChange = null,
+  initialLogs = [], language = 'en-IN', onLogsChange = null, onClose = null,
 }) {
   const [logs, setLogs] = useState(initialLogs)
   const [showModal, setShowModal] = useState(false)
   const [clickCoords, setClickCoords] = useState(null)
   const [expanded, setExpanded] = useState(true)
+
+  useEffect(() => { setLogs(initialLogs) }, [entityId, initialLogs])
 
   const typeIcon = entityType === 'order' ? <Truck size={14} /> : entityType === 'manufacturing' ? <Factory size={14} /> : <Package size={14} />
 
@@ -490,8 +522,10 @@ export default function TrackingMap({
 
   const latestLog = logs[logs.length - 1]
 
-  return (
-    <div style={{ borderRadius:16, overflow:'hidden', marginTop:16, border:'1px solid rgba(124,58,237,0.15)', background:'linear-gradient(135deg,rgba(20,21,35,0.95),rgba(26,27,46,0.95))' }}>
+  const isStandalone = !entityId && !onClose
+
+  const card = (
+    <div style={{ width:'100%', maxWidth: isStandalone ? 1040 : '100%', borderRadius:16, overflow:'hidden', border:'1px solid rgba(124,58,237,0.2)', background:'linear-gradient(135deg,rgba(20,21,35,0.98),rgba(26,27,46,0.98))', boxShadow: onClose ? '0 24px 64px rgba(0,0,0,0.6)' : '0 16px 48px rgba(0,0,0,0.4)' }}>
       <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'12px 16px', borderBottom:'1px solid rgba(75,77,107,0.3)' }}>
         <div style={{ display:'flex', alignItems:'center', gap:12 }}>
           <div style={{ width:32, height:32, borderRadius:10, background:'rgba(124,58,237,0.12)', border:'1px solid rgba(124,58,237,0.2)', display:'flex', alignItems:'center', justifyContent:'center', color:'#a78bfa' }}>
@@ -501,7 +535,7 @@ export default function TrackingMap({
             <div style={{ fontSize:13, fontWeight:600, color:'#e2e3ed', display:'flex', alignItems:'center', gap:6 }}>
               {typeIcon} Location Tracker
             </div>
-            <div style={{ fontSize:10, color:'#6b6e89', fontFamily:'monospace' }}>{entityId} · {entityLabel}</div>
+            <div style={{ fontSize:10, color:'#6b6e89', fontFamily:'monospace' }}>{entityId || entityLabel ? [entityId, entityLabel].filter(Boolean).join(' · ') : 'India map · Click to log location'}</div>
           </div>
         </div>
         <div style={{ display:'flex', alignItems:'center', gap:8 }}>
@@ -516,18 +550,24 @@ export default function TrackingMap({
           >
             <Wand2 size={12} /> Add Stop
           </button>
-          <button onClick={() => setExpanded(e => !e)} style={{ background:'none', border:'none', color:'#6b6e89', cursor:'pointer' }}>
-            <ChevronDown size={16} style={{ transform: expanded ? 'rotate(180deg)' : 'none', transition:'0.2s' }} />
-          </button>
+          {onClose ? (
+            <button onClick={onClose} style={{ background:'rgba(75,77,107,0.2)', border:'1px solid rgba(75,77,107,0.35)', borderRadius:8, padding:6, color:'#9394a5', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }} title="Close">
+              <X size={15} />
+            </button>
+          ) : (
+            <button onClick={() => setExpanded(e => !e)} style={{ background:'none', border:'none', color:'#6b6e89', cursor:'pointer' }}>
+              <ChevronDown size={16} style={{ transform: expanded ? 'rotate(180deg)' : 'none', transition:'0.2s' }} />
+            </button>
+          )}
         </div>
       </div>
 
       {expanded && (
-        <div style={{ display:'grid', gridTemplateColumns:'1fr 280px', minHeight:320 }}>
-          <div style={{ position:'relative' }}>
+        <div style={{ display:'grid', gridTemplateColumns:'minmax(0, 1fr) 280px', height: onClose ? 440 : 420 }}>
+          <div style={{ position:'relative', width:'100%', height:'100%', overflow:'hidden' }}>
             <LeafletMap logs={logs} onMapClick={(lat, lng) => { setClickCoords({ lat, lng }); setShowModal(true) }} />
             {logs.length === 0 && (
-              <div style={{ position:'absolute', inset:0, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', pointerEvents:'none', zIndex:10 }}>
+              <div style={{ position:'absolute', inset:0, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', pointerEvents:'none', zIndex:400 }}>
                 <div style={{ background:'rgba(10,11,20,0.9)', borderRadius:12, padding:'16px 24px', textAlign:'center', border:'1px solid rgba(124,58,237,0.15)' }}>
                   <MapPin size={24} color="#a78bfa" style={{ display:'block', margin:'0 auto 8px' }} />
                   <p style={{ fontSize:12, color:'#6b6e89', margin:0 }}>Click the map or "Add Stop"<br/>to log the first location</p>
@@ -539,7 +579,7 @@ export default function TrackingMap({
             </div>
           </div>
 
-          <div style={{ borderLeft:'1px solid rgba(75,77,107,0.3)', padding:16, overflowY:'auto', maxHeight:380 }}>
+          <div style={{ borderLeft:'1px solid rgba(75,77,107,0.3)', padding:16, overflowY:'auto', height:'100%', boxSizing:'border-box' }}>
             <p style={{ fontSize:10, color:'#6b6e89', textTransform:'uppercase', letterSpacing:'0.1em', fontWeight:500, margin:'0 0 12px' }}>Movement Journal</p>
             {logs.length === 0 ? (
               <div style={{ textAlign:'center', color:'#6b6e89', fontSize:12, paddingTop:40 }}>
@@ -584,4 +624,14 @@ export default function TrackingMap({
       )}
     </div>
   )
+
+  if (isStandalone) {
+    return (
+      <div style={{ minHeight:'100%', width:'100%', display:'flex', alignItems:'center', justifyContent:'center', padding:24, boxSizing:'border-box' }}>
+        {card}
+      </div>
+    )
+  }
+
+  return card
 }

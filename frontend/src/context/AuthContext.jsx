@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { isValidRole } from '../lib/roles'
 
 const AuthContext = createContext(null)
 
@@ -22,8 +23,16 @@ export function AuthProvider({ children }) {
       .eq('id', authUser.id)
       .single()
 
+    if (!data || !isValidRole(data.role)) {
+      try { await supabase.auth.signOut() } catch (e) {}
+      setUser(null)
+      setProfile(null)
+      setLoading(false)
+      return null
+    }
+
     setUser(authUser)
-    setProfile(data ? { ...data, email: authUser.email } : null)
+    setProfile({ ...data, email: authUser.email })
     setLoading(false)
     return data
   }
@@ -47,6 +56,9 @@ export function AuthProvider({ children }) {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) return { error: error.message }
       const profile = await loadProfile(data.user)
+      if (!profile) {
+        return { error: 'Your account does not have an authorized role.' }
+      }
       return { user: data.user, profile }
     } catch (err) {
       return { error: err?.message || 'Unable to reach authentication server. Please try again.' }

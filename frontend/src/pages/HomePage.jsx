@@ -7,6 +7,7 @@ import {
   Sparkles, TrendingUp, AlertTriangle
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { getRoleHomeRoute } from '../lib/roles'
 
 const ACCENT = '#7effd4'
 
@@ -22,30 +23,30 @@ const roles = [
   },
   {
     id: 'inventory_manager',
-    title: 'Inventory',
+    title: 'Inventory Manager',
     subtitle: 'Stock operations',
     icon: Package,
     color: '#7EFF6E',
     glow: 'rgba(126,255,110,0.3)',
-    perks: ['Real-time stock levels', 'Barcode scanning', 'Stock commit system', 'AI reorder alerts'],
-  },
-  {
-    id: 'sales',
-    title: 'Sales & Dispatch',
-    subtitle: 'Orders & delivery',
-    icon: ShoppingCart,
-    color: '#FFB83F',
-    glow: 'rgba(255,184,63,0.3)',
-    perks: ['Order lifecycle tracking', 'Stock availability check', 'ETA estimation', 'Delivery confirmation'],
+    perks: ['Real-time stock levels', 'Barcode scanning', 'Demand forecasting', 'AI reorder alerts'],
   },
   {
     id: 'procurement_manager',
-    title: 'Procurement',
-    subtitle: 'Purchasing & manufacturing',
+    title: 'Sales & Procurement',
+    subtitle: 'Sales analytics & purchasing',
     icon: Factory,
+    color: '#FFB83F',
+    glow: 'rgba(255,184,63,0.3)',
+    perks: ['Sales dashboard', 'Auto PO generation', 'Purchase order lifecycle', 'Supplier management'],
+  },
+  {
+    id: 'sales_manager',
+    title: 'Order',
+    subtitle: 'Orders, manufacturing & tracking',
+    icon: ShoppingCart,
     color: '#FF6E9C',
     glow: 'rgba(255,110,156,0.3)',
-    perks: ['Auto PO generation', 'WIP batch tracker', 'Supplier scorecards', 'Yield & waste reports'],
+    perks: ['Order lifecycle tracking', 'Voice order updates', 'Manufacturing batches', 'Live tracking map'],
   },
 ]
 
@@ -350,13 +351,7 @@ export default function HomePage() {
 
   useEffect(() => {
     if (user && profile) {
-      const routes = {
-        admin: '/admin/dashboard',
-        inventory_manager: '/inventory/dashboard',
-        sales: '/sales/dashboard',
-        procurement_manager: '/procurement/dashboard',
-      }
-      navigate(routes[profile.role] || '/inventory/dashboard')
+      navigate(getRoleHomeRoute(profile.role))
     }
   }, [user, profile])
 

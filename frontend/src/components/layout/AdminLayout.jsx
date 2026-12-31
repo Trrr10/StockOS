@@ -15,57 +15,21 @@ import {
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import toast from 'react-hot-toast'
+import { getRoleLabel } from '../../lib/roles'
 
 // ─── Navigation config ────────────────────────────────────────────────────────
-// Roles helper — add any new roles here once, rather than editing every nav item
-const IM = 'inventory_manager' // shorthand
-
 export const NAV_SECTIONS = [
   {
     section: 'Overview',
     items: [
-      { to: '/admin/dashboard',        icon: LayoutDashboard, label: 'Dashboard',         desc: 'Home',       roles: ['admin'] },
-      { to: '/sales/dashboard',        icon: TrendingUp,      label: 'Sales Dashboard',   desc: 'Revenue',    roles: ['sales_manager', 'admin', IM] },
-      { to: '/procurement/dashboard',  icon: Gauge,           label: 'Procurement',       desc: 'Buying',     roles: ['admin', 'procurement_manager', 'sales_manager', IM] },
-      { to: '/inventory/dashboard',    icon: Warehouse,       label: 'Inventory',         desc: 'Stock',      roles: ['admin', 'sales_manager', IM] },
-    ],
-  },
-  {
-    section: 'Operations',
-    items: [
-      { to: '/sales/orders',                icon: ShoppingCart,  label: 'Orders',           desc: 'All orders', roles: ['sales_manager', 'admin', IM] },
-      { to: '/sales/manufacturing',         icon: Factory,       label: 'Manufacturing',    desc: 'Production', roles: ['admin', IM] },
-      { to: '/sales/tracking',              icon: Truck,         label: 'Tracking Map',     desc: 'Live map',   roles: ['sales_manager', 'admin', IM] },
-      { to: '/procurement/purchase-orders', icon: ClipboardList, label: 'Purchase Orders',  desc: 'PO list',    roles: ['admin', 'procurement_manager', 'sales_manager', IM] },
-      { to: '/procurement/suppliers',       icon: Users,         label: 'Suppliers',        desc: 'Vendors',    roles: ['admin', 'procurement_manager', 'sales_manager', IM] },
-      { to: '/procurement/auto-generate',   icon: Zap,           label: 'Auto Generate PO', desc: 'Smart PO',   roles: ['admin', 'procurement_manager', IM] },
-    ],
-  },
-  {
-    section: 'Inventory Tools',
-    items: [
-      { to: '/inventory/products',        icon: Package,   label: 'Products',          desc: 'Catalog',    roles: ['admin', 'sales_manager', IM] },
-      { to: '/inventory/adjustments',     icon: RefreshCw, label: 'Stock Adjustments', desc: 'In/out',     roles: ['admin', IM] },
-      { to: '/inventory/traffic-lights',  icon: Gauge,     label: 'Traffic Lights',    desc: 'Status',     roles: ['admin', 'sales_manager', IM] },
-      { to: '/inventory/demand-forecast', icon: BarChart3, label: 'Demand Forecast',   desc: 'AI-powered', roles: ['admin', 'sales_manager', IM] },
-      { to: '/inventory/barcode',         icon: Scan,      label: 'Barcode Scanner',   desc: 'Scan items', roles: ['admin', IM] },
-      { to: '/inventory/audit',           icon: FileText,  label: 'Audit Trail',       desc: 'History',    roles: ['admin', IM] },
-    ],
-  },
-  {
-    section: 'Collaboration',
-    items: [
-      { to: '/inventory/chat',   icon: MessageSquare, label: 'Group Chat',    desc: 'Team',    roles: ['admin', 'sales_manager', 'procurement_manager', IM] },
-      { to: '/inventory/ai',     icon: Bot,           label: 'AI Assistant',  desc: 'Groq AI', roles: ['admin', 'sales_manager', IM] },
-      { to: '/inventory/report', icon: Flag,          label: 'Submit Report', desc: 'Anon',    roles: ['admin', 'sales_manager', 'procurement_manager', IM] },
+      { to: '/admin/dashboard',         icon: LayoutDashboard, label: 'Dashboard',    desc: 'Analytics', roles: ['admin'] },
     ],
   },
   {
     section: 'Admin',
     items: [
-      { to: '/admin/broadcast',         icon: Megaphone, label: 'Broadcast',    desc: 'Announce', roles: ['admin', IM] },
-      { to: '/admin/anonymous-reports', icon: Shield,    label: 'Anon Reports', desc: 'Review',   roles: ['admin', IM] },
-      { to: '/admin/settings',          icon: Settings,  label: 'Settings',     desc: 'Config',   roles: ['admin', IM] },
+      { to: '/admin/broadcast',         icon: Megaphone,       label: 'Broadcast',    desc: 'Announce',  roles: ['admin'] },
+      { to: '/admin/anonymous-reports', icon: Shield,          label: 'Anon Reports', desc: 'Review',    roles: ['admin'] },
     ],
   },
 ]
@@ -73,8 +37,8 @@ export const NAV_SECTIONS = [
 // ─── Sidebar (pure presentational — no hooks, receives everything as props) ───
 function SidebarContent({ profile, onNavigate, onLogout, unreadCount, currentPath }) {
   const [hoveredNav, setHoveredNav] = useState(null)
-  const userRole = profile?.role || 'inventory_manager'
-  const hasAccess = (roles) => { if (!profile) return true; return userRole === 'admin' || userRole === 'inventory_manager' || roles.includes(userRole) }
+  const userRole = profile?.role
+  const hasAccess = (roles) => Boolean(userRole) && (userRole === 'admin' || roles.includes(userRole))
 
   const initials = profile?.full_name
     ? profile.full_name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)
@@ -104,7 +68,7 @@ function SidebarContent({ profile, onNavigate, onLogout, unreadCount, currentPat
         <div className="flex-1 min-w-0">
           <div className="font-display font-bold text-white text-sm">StockOS</div>
           <div className="text-xs font-mono truncate capitalize" style={{ color: 'rgba(167,139,250,0.55)' }}>
-            {profile?.role?.replace('_', ' ') || 'Admin'}
+            {getRoleLabel(profile?.role)}
           </div>
         </div>
 
@@ -413,7 +377,7 @@ export default function AdminLayout({ session, profile, onLogout }) {
             <motion.div key={currentPage} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }}>
               <h1 className="font-display font-bold text-white text-base">{currentPage}</h1>
               <p className="text-obsidian-500 text-xs hidden md:block capitalize">
-                {profile?.role?.replace('_', ' ') || 'Admin panel'}
+                {getRoleLabel(profile?.role)}
               </p>
             </motion.div>
           </div>

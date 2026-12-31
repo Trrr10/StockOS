@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { useAuth } from './context/AuthContext'
+import { ROLES, getRoleHomeRoute } from './lib/roles'
 import LoadingScreen             from './pages/LoadingScreen'
 import LoginPage                 from './pages/LoginPage'
 import HomePage                  from './pages/HomePage'
@@ -31,22 +32,37 @@ import Dashboard                 from './pages/admin/Dashboard'
 import Broadcast                 from './pages/admin/Broadcast'
 import AnonymousReports          from './pages/admin/AnonymousReports'
 
-function ProtectedRoute({ children }) {
-  const { user, loading } = useAuth()
+function ProtectedRoute({ children, allowedRoles }) {
+  const { user, profile, loading } = useAuth()
   if (loading) return <LoadingScreen />
-  if (!user)   return <Navigate to="/login" replace />
+  if (!user || !profile) return <Navigate to="/login" replace />
+  if (allowedRoles && !allowedRoles.includes(profile.role)) {
+    return <Navigate to={getRoleHomeRoute(profile.role)} replace />
+  }
   return children
+}
+
+function SalesIndexRedirect() {
+  const { profile } = useAuth()
+  const target = profile?.role === ROLES.SALES_AND_PROCUREMENT
+    ? 'dashboard'
+    : 'orders'
+  return <Navigate to={target} replace />
 }
 
 function AdminRoute({ session, profile, onLogout }) {
   const { user, loading } = useAuth()
   if (loading) return <LoadingScreen />
-  if (!user)   return <Navigate to="/login" replace />
+  if (!user || !profile) return <Navigate to="/login" replace />
+  if (profile.role !== ROLES.ADMIN) {
+    return <Navigate to={getRoleHomeRoute(profile.role)} replace />
+  }
   return <AdminLayout session={session} profile={profile} onLogout={onLogout} />
 }
 
 export default function App() {
-  const { session, profile, handleLogout } = useAuth()
+  const { user, profile, signOut } = useAuth()
+  const session = user ? { user } : null
 
   return (
     <>
@@ -74,7 +90,7 @@ export default function App() {
 
         {/* ── Admin ── */}
         <Route path="/admin" element={
-          <AdminRoute session={session} profile={profile} onLogout={handleLogout} />
+          <AdminRoute session={session} profile={profile} onLogout={signOut} />
         }>
           <Route index                      element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard"           element={<Dashboard />} />
@@ -84,7 +100,7 @@ export default function App() {
 
         {/* ── Inventory ── */}
         <Route path="/inventory" element={
-          <ProtectedRoute>
+          <ProtectedRoute allowedRoles={[ROLES.INVENTORY_MANAGER]}>
             <InventoryLayout />
           </ProtectedRoute>
         }>
@@ -102,9 +118,9 @@ export default function App() {
           <Route path="demand-forecast"   element={<DemandForecast />} />
         </Route>
 
-        {/* ── Procurement ── */}
+        {/* ── Sales & Procurement ── */}
         <Route path="/procurement" element={
-          <ProtectedRoute>
+          <ProtectedRoute allowedRoles={[ROLES.SALES_AND_PROCUREMENT]}>
             <ProcurementLayout />
           </ProtectedRoute>
         }>
@@ -116,17 +132,33 @@ export default function App() {
           <Route path="auto-generate"       element={<AutoGeneratePO />} />
         </Route>
 
-        {/* ── Sales & Dispatch ── */}
+        {/* ── Order & Sales Dashboard ── */}
         <Route path="/sales" element={
-          <ProtectedRoute>
+          <ProtectedRoute allowedRoles={[ROLES.SALES_AND_PROCUREMENT, ROLES.ORDER]}>
             <SalesLayout />
           </ProtectedRoute>
         }>
-          <Route index                element={<Navigate to="dashboard" replace />} />
-          <Route path="dashboard"     element={<SalesManagerDashboard />} />
-          <Route path="orders"        element={<Orders />} />
-          <Route path="manufacturing" element={<Manufacturing />} />
-          <Route path="tracking"      element={<TrackingMap />} />
+          <Route index element={<SalesIndexRedirect />} />
+          <Route path="dashboard" element={
+            <ProtectedRoute allowedRoles={[ROLES.SALES_AND_PROCUREMENT]}>
+              <SalesManagerDashboard />
+            </ProtectedRoute>
+          } />
+          <Route path="orders" element={
+            <ProtectedRoute allowedRoles={[ROLES.ORDER]}>
+              <Orders />
+            </ProtectedRoute>
+          } />
+          <Route path="manufacturing" element={
+            <ProtectedRoute allowedRoles={[ROLES.ORDER]}>
+              <Manufacturing />
+            </ProtectedRoute>
+          } />
+          <Route path="tracking" element={
+            <ProtectedRoute allowedRoles={[ROLES.ORDER]}>
+              <TrackingMap />
+            </ProtectedRoute>
+          } />
         </Route>
 
         {/* ── Legacy redirects ── */}

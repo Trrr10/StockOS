@@ -8,12 +8,14 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { supabase } from '../../lib/supabase'
+import { ROLES, getRoleLabel } from '../../lib/roles'
 
 const NAV_ITEMS = [
-  { to: '/sales/dashboard',     label: 'Dashboard',     icon: LayoutDashboard },
-  { to: '/sales/orders',        label: 'Orders',        icon: ShoppingCart    },
-  { to: '/sales/manufacturing', label: 'Manufacturing', icon: Factory         },
-  { to: '/sales/tracking',      label: 'Tracking Map',  icon: MapPin          },
+  { to: '/sales/dashboard',           label: 'Sales Dashboard', icon: LayoutDashboard, roles: [ROLES.SALES_AND_PROCUREMENT] },
+  { to: '/procurement/dashboard',     label: 'Procurement',     icon: Layers,          roles: [ROLES.SALES_AND_PROCUREMENT] },
+  { to: '/sales/orders',              label: 'Orders',          icon: ShoppingCart,    roles: [ROLES.ORDER] },
+  { to: '/sales/manufacturing',       label: 'Manufacturing',   icon: Factory,         roles: [ROLES.ORDER] },
+  { to: '/sales/tracking',            label: 'Tracking Map',    icon: MapPin,          roles: [ROLES.ORDER] },
 ]
 
 const ACCENT = '#7effd4'
@@ -28,6 +30,8 @@ export default function SalesLayout() {
     await supabase.auth.signOut()
     navigate('/login')
   }
+
+  const visibleNav = NAV_ITEMS.filter(item => item.roles.includes(profile?.role))
 
   const initials = (profile?.full_name || user?.email || 'SM')
     .split(' ')
@@ -99,7 +103,7 @@ export default function SalesLayout() {
                   StockOS
                 </p>
                 <p className="text-xs mt-0.5" style={{ color: ACCENT }}>
-                  Sales & Dispatch
+                  {getRoleLabel(profile?.role)}
                 </p>
               </motion.div>
             )}
@@ -108,7 +112,7 @@ export default function SalesLayout() {
 
         {/* Nav items */}
         <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto overflow-x-hidden">
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+          {visibleNav.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -215,7 +219,7 @@ export default function SalesLayout() {
                   className="min-w-0 overflow-hidden"
                 >
                   <p className="text-xs font-medium text-white truncate leading-tight">
-                    {profile?.full_name || 'Sales Manager'}
+                    {profile?.full_name || '{getRoleLabel(profile?.role)}'}
                   </p>
                   <p
                     className="text-[10px] truncate mt-0.5"
@@ -319,7 +323,7 @@ export default function SalesLayout() {
             >
               StockOS
             </span>
-            <span className="text-xs" style={{ color: ACCENT }}>Sales</span>
+            <span className="text-xs" style={{ color: ACCENT }}>{getRoleLabel(profile?.role)}</span>
           </div>
           <button
             onClick={() => setMobileOpen(o => !o)}

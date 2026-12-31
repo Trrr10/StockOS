@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Send, Pin, AtSign, Loader, MessageSquare, Users } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { ROLE_IDS, getRoleColor, getRoleLabel } from '../../lib/roles'
 import { useAuth } from '../../context/AuthContext'
 import { format, formatDistanceToNow } from 'date-fns'
 import toast from 'react-hot-toast'
@@ -61,7 +62,7 @@ export default function GroupChatPage() {
     const { data } = await supabase
       .from('profiles')
       .select('id, full_name, role')
-      .in('role', ['inventory_manager','admin'])
+      .in('role', ROLE_IDS)
       .eq('is_active', true)
     if (data) setMembers(data)
   }
@@ -92,9 +93,7 @@ export default function GroupChatPage() {
     ? name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
     : '?'
 
-  const roleColor = (role) => ({
-    admin:'#a78bfa', inventory_manager:'#7effd4', sales:'#60a5fa', procurement:'#fb923c'
-  })[role] || '#7effd4'
+  const roleColor = getRoleColor
 
   return (
     <div className="flex gap-5" style={{ height:'calc(100vh - 112px)' }}>
@@ -287,7 +286,7 @@ export default function GroupChatPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-xs text-white truncate">{m.full_name}</div>
-                <div className="text-[10px] text-muted capitalize">{m.role?.replace('_',' ')}</div>
+                <div className="text-[10px] text-muted capitalize">{getRoleLabel(m.role)}</div>
               </div>
               <motion.div animate={{ opacity:[1,0.3,1] }} transition={{ duration:3, repeat:Infinity, delay: i * 0.5 }}
                 className="w-1.5 h-1.5 rounded-full bg-green-400 flex-shrink-0" />
